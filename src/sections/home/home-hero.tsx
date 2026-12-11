@@ -17,6 +17,7 @@ import { useTheme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import LoadingButton from '@mui/lab/LoadingButton';
 import { outlinedInputClasses } from '@mui/material/OutlinedInput';
+import { formHelperTextClasses } from '@mui/material/FormHelperText';
 
 import { RADIUS } from 'src/theme/styles';
 import { submitSaveSpot } from 'src/actions/save-spot';
@@ -289,6 +290,8 @@ function FloatingCardItem({ card, index }: { card: FloatingCard; index: number }
 
 // ----------------------------------------------------------------------
 
+const SAVE_SPOT_CAPTION_ID = 'save-spot-caption';
+
 function SaveSpotForm() {
   const { t } = useTranslate('home');
 
@@ -298,12 +301,19 @@ function SaveSpotForm() {
   const methods = useForm<SaveSpotSchemaType>({
     resolver: zodResolver(SaveSpotSchema),
     defaultValues: { email: '' },
+    // Re-check when the field loses focus, not on every keystroke, so "invalid email"
+    // doesn't flash up while the address is still being typed.
+    reValidateMode: 'onBlur',
   });
 
   const {
     handleSubmit,
-    formState: { isSubmitting },
+    formState: { isSubmitting, errors },
   } = methods;
+
+  // Validation errors are namespaced keys; server errors are already plain text.
+  const fieldError = errors.email?.message ? t(errors.email.message) : '';
+  const shownError = fieldError || errorMsg;
 
   const onSubmit = handleSubmit(async ({ email }) => {
     setErrorMsg('');
@@ -349,8 +359,12 @@ function SaveSpotForm() {
           type="email"
           autoComplete="email"
           placeholder={t('hero.form.placeholder')}
+          // Point screen readers at the caption below, which carries the error.
+          inputProps={{ autoComplete: 'email', 'aria-describedby': SAVE_SPOT_CAPTION_ID }}
           sx={{
             flex: '1 1 auto',
+            // The error is shown under the pill instead, so the pill keeps its height.
+            [`& .${formHelperTextClasses.root}`]: { display: 'none' },
             // The container is the visible frame; the field only shows its own
             // outline once it has focus.
             [`& .${outlinedInputClasses.root}`]: {
@@ -363,6 +377,10 @@ function SaveSpotForm() {
               [`&.${outlinedInputClasses.focused} .${outlinedInputClasses.notchedOutline}`]: {
                 borderWidth: 1,
                 borderColor: 'text.primary',
+              },
+              [`&.${outlinedInputClasses.error} .${outlinedInputClasses.notchedOutline}`]: {
+                borderWidth: 1,
+                borderColor: 'error.main',
               },
             },
           }}
@@ -382,10 +400,17 @@ function SaveSpotForm() {
       </Stack>
 
       <Typography
+        id={SAVE_SPOT_CAPTION_ID}
         variant="caption"
-        sx={{ mt: 1.5, display: 'block', textAlign: 'center', color: 'text.secondary' }}
+        role={shownError ? 'alert' : undefined}
+        sx={{
+          mt: 1.5,
+          display: 'block',
+          textAlign: 'center',
+          color: shownError ? 'error.main' : 'text.secondary',
+        }}
       >
-        {errorMsg || (
+        {shownError || (
           <>
             {t('hero.form.note')}{' '}
             <Link underline="always" color="text.secondary" href={paths.privacyPolicy}>
